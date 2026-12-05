@@ -42,6 +42,53 @@ const menuItems = [
 const EMAIL_REDIRECT_URL =
   "https://adityamishra-spec.github.io/DDU-AIDS-ATTENDANCE/";
 
+function isWhatsAppInAppBrowser() {
+  const ua = navigator.userAgent || "";
+  return /WhatsApp/i.test(ua);
+}
+
+function openCurrentPageInExternalBrowser() {
+  const currentUrl = window.location.href;
+  const ua = navigator.userAgent || "";
+  const isAndroid = /Android/i.test(ua);
+
+  if (isAndroid) {
+    const withoutScheme = currentUrl.replace(/^https?:\/\//i, "");
+    window.location.href = `intent://${withoutScheme}#Intent;scheme=https;package=com.android.chrome;end`;
+    return;
+  }
+
+  window.open(currentUrl, "_blank", "noopener,noreferrer");
+}
+
+async function resolveCameraSources(html5QrInstance) {
+  const sources = [];
+
+  try {
+    if (typeof html5QrInstance?.constructor?.getCameras === "function") {
+      const devices = await html5QrInstance.constructor.getCameras();
+      if (Array.isArray(devices) && devices.length > 0) {
+        const backCams = devices.filter((d) =>
+          /back|rear|environment|world|2|1/i.test(d.label || "")
+        );
+        // Back camera ko sabse pehle rakhein, phir baaki cameras
+        const ordered = [...backCams, ...devices.filter((d) => !backCams.includes(d))];
+        ordered.forEach((cam) => {
+          if (cam?.id) sources.push(cam.id);
+        });
+      }
+    }
+  } catch {
+    // enumerateDevices / getCameras fail hone par facingMode fallback use hoga
+  }
+
+  sources.push({ facingMode: { exact: "environment" } });
+  sources.push({ facingMode: "environment" });
+  sources.push({ facingMode: "user" });
+
+  return sources;
+}
+
 function formatTime(value) {
   if (!value) return "—";
 
@@ -107,11 +154,13 @@ function getDeviceName() {
   return "Browser device";
 }
 
-function StudentQrScanner({ onScan, disabled }) {
+function StudentQrScanner({ onScan, disabled, studentKey = "anon" }) {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [startingCamera, setStartingCamera] = useState(false);
+  const [showExternalBrowserBtn, setShowExternalBrowserBtn] = useState(false);
   const onScanRef = useRef(onScan);
+  const isWA = isWhatsAppInAppBrowser();
 
   useEffect(() => {
     onScanRef.current = onScan;
@@ -124,40 +173,103 @@ function StudentQrScanner({ onScan, disabled }) {
     let stopped = false;
     const elementId = "student-qr-camera-reader";
 
+    const stopAndClear = async () => {
+      try {
+        if (scanner?.isScanning) {
+          await scanner.stop();
+        }
+      } catch {
+        // ignore stop errors
+      }
+      try {
+        await scanner?.clear();
+      } catch {
+        // ignore clear errors
+      }
+    };
+
     const start = async () => {
       setStartingCamera(true);
       setCameraError("");
+      setShowExternalBrowserBtn(false);
+
+      if (!window.isSecureContext) {
+        setCameraError("Live camera ke liye HTTPS zaroori hai.");
+        setStartingCamera(false);
+        setCameraActive(false);
+        return;
+      }
+
       try {
         scanner = new Html5Qrcode(elementId, {
           formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+          useBarCodeDetectorIfSupported: false, // Purane Android webviews mein consistent decoding ke liye
           verbose: false,
         });
 
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
-          async (decodedText) => {
-            if (stopped) return;
-            stopped = true;
-            try {
-              if (scanner?.isScanning) {
-                await scanner.stop();
-              }
-              await scanner.clear();
-            } catch {
-              // ignore cleanup errors after scan
-            }
-            setCameraActive(false);
-            onScanRef.current(decodedText.trim());
-          },
-          () => {}
-        );
+        const sources = await resolveCameraSources(scanner);
+        let startedSuccessfully = false;
+        let lastErr = null;
+
+        const onDecoded = async (decodedText) => {
+          if (stopped) return;
+          const cleanToken = (decodedText || "").trim();
+          if (!cleanToken) return;
+
+          // Client-side rapid duplicate/replay guard per student & token
+          const lockKey = `ddu_qr_scan_guard_${studentKey}_${cleanToken.slice(0, 48)}`;
+          const prevTime = Number(localStorage.getItem(lockKey) || "0");
+          const now = Date.now();
+          if (prevTime && now - prevTime < 20000) {
+            setCameraError(
+              "Yeh QR scan abhi-abhi process ho chuka hai. Duplicate/proxy scan block kiya gaya hai."
+            );
+            return;
+          }
+
+          stopped = true;
+          localStorage.setItem(lockKey, String(now));
+          await stopAndClear();
+          setCameraActive(false);
+          onScanRef.current(cleanToken);
+        };
+
+        for (const source of sources) {
+          if (stopped) break;
+          try {
+            await scanner.start(
+              source,
+              {
+                fps: 10,
+                qrbox: (viewfinderWidth, viewfinderHeight) => {
+                  const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+                  const size = Math.max(180, Math.min(260, Math.floor(minEdge * 0.72)));
+                  return { width: size, height: size };
+                },
+                aspectRatio: 1,
+              },
+              onDecoded,
+              () => {}
+            );
+            startedSuccessfully = true;
+            break;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+
+        if (!startedSuccessfully && !stopped) {
+          throw lastErr || new Error("Camera start nahi ho paya.");
+        }
       } catch (err) {
         if (!stopped) {
+          const msg = err?.message || "Camera start nahi ho paya.";
           setCameraError(
-            err?.message ||
-              "Camera start nahi ho paya. Browser mein camera permission allow karein."
+            isWA
+              ? `${msg} Agar WhatsApp browser camera block kar raha hai to Chrome mein open karein.`
+              : `${msg} Browser settings mein camera permission allow karein.`
           );
+          setShowExternalBrowserBtn(true);
           setCameraActive(false);
         }
       } finally {
@@ -172,19 +284,26 @@ function StudentQrScanner({ onScan, disabled }) {
     return () => {
       stopped = true;
       setStartingCamera(false);
-      if (scanner?.isScanning) {
-        scanner
-          .stop()
-          .then(() => scanner.clear().catch(() => {}))
-          .catch(() => {});
-      }
+      stopAndClear();
     };
-  }, [cameraActive, disabled]);
+  }, [cameraActive, disabled, isWA, studentKey]);
 
   return (
     <div className="forge-qr-box">
       <div id="student-qr-camera-reader" />
       {cameraError && <p className="forge-alert-err">{cameraError}</p>}
+
+      {showExternalBrowserBtn && (
+        <div className="forge-actions">
+          <button
+            type="button"
+            className="forge-btn-ghost"
+            onClick={openCurrentPageInExternalBrowser}
+          >
+            Open in Chrome Browser
+          </button>
+        </div>
+      )}
 
       {!cameraActive ? (
         <button
@@ -192,6 +311,7 @@ function StudentQrScanner({ onScan, disabled }) {
           className="forge-btn-primary"
           onClick={() => {
             setCameraError("");
+            setShowExternalBrowserBtn(false);
             setCameraActive(true);
           }}
           disabled={disabled || startingCamera}
@@ -213,7 +333,8 @@ function StudentQrScanner({ onScan, disabled }) {
       )}
 
       <p className="forge-hint">
-        Strictly live camera QR scan only. Gallery ya file upload allowed nahi hai.
+        Strictly live camera QR scan only (no external QR app or gallery upload needed).
+        {isWA ? " WhatsApp browser detected: if camera is blocked, tap Open in Chrome." : ""}
       </p>
     </div>
   );
@@ -2258,7 +2379,11 @@ function App() {
                     )}
 
                   <p>Scan the live QR displayed by your Admin or CR during the first 20 minutes of the open class session. The QR refreshes every 15 seconds.</p>
-                  <StudentQrScanner onScan={submitScannedAttendanceQr} disabled={studentQrBusy} />
+                  <StudentQrScanner
+                    onScan={submitScannedAttendanceQr}
+                    disabled={studentQrBusy}
+                    studentKey={profile?.student_id || session?.user?.id || "student"}
+                  />
                   {studentQrBusy && <p className="forge-hint">Submitting your attendance request...</p>}
                   <p className="forge-hint">Your request goes to Admin for approval. Attendance is marked Present only after Admin approves it.</p>
                 </>
