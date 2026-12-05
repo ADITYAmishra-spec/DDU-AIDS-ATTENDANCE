@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { supabase } from "./supabase.js";
 import campusImage from "./assets/ddu-campus.jpg";
 import universityLogo from "./assets/ddu-logo.jpg";
@@ -38,7 +40,7 @@ const menuItems = [
   { id: "analytics", label: "Analytics", staff: true },
   { id: "settings", label: "Settings" },
   { id: "devices", label: "Device Requests", adminOnly: true },
-  { id: "attendance-requests", label: "Attendance Requests", staff: true },
+  { id: "attendance-requests", label: "Attendance Requests", adminOnly: true },
 ];
 
 const EMAIL_REDIRECT_URL =
@@ -109,6 +111,117 @@ function getDeviceName() {
   return "Browser device";
 }
 
+function StudentQrScanner({ onScan, disabled }) {
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [startingCamera, setStartingCamera] = useState(false);
+  const onScanRef = useRef(onScan);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
+
+  useEffect(() => {
+    if (!cameraActive || disabled) return undefined;
+
+    let scanner;
+    let stopped = false;
+    const elementId = "student-qr-camera-reader";
+
+    const start = async () => {
+      setStartingCamera(true);
+      setCameraError("");
+      try {
+        scanner = new Html5Qrcode(elementId, {
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+          verbose: false,
+        });
+
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
+          async (decodedText) => {
+            if (stopped) return;
+            stopped = true;
+            try {
+              if (scanner?.isScanning) {
+                await scanner.stop();
+              }
+              await scanner.clear();
+            } catch {
+              // ignore cleanup errors after scan
+            }
+            setCameraActive(false);
+            onScanRef.current(decodedText.trim());
+          },
+          () => {}
+        );
+      } catch (err) {
+        if (!stopped) {
+          setCameraError(
+            err?.message ||
+              "Camera start nahi ho paya. Browser mein camera permission allow karein."
+          );
+          setCameraActive(false);
+        }
+      } finally {
+        if (!stopped) {
+          setStartingCamera(false);
+        }
+      }
+    };
+
+    start();
+
+    return () => {
+      stopped = true;
+      setStartingCamera(false);
+      if (scanner?.isScanning) {
+        scanner
+          .stop()
+          .then(() => scanner.clear().catch(() => {}))
+          .catch(() => {});
+      }
+    };
+  }, [cameraActive, disabled]);
+
+  return (
+    <div className="qr-scanner-panel">
+      <div id="student-qr-camera-reader" />
+      {cameraError && <p className="error-message">{cameraError}</p>}
+
+      {!cameraActive ? (
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={() => {
+            setCameraError("");
+            setCameraActive(true);
+          }}
+          disabled={disabled || startingCamera}
+        >
+          {startingCamera ? "Starting Camera..." : "Scan QR via Live Camera"}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setCameraActive(false);
+            setStartingCamera(false);
+          }}
+          disabled={startingCamera}
+        >
+          Stop Camera
+        </button>
+      )}
+
+      <p className="verification-hint">
+        Strictly live camera QR scan only. Gallery ya file upload allowed nahi hai.
+      </p>
+    </div>
+  );
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -154,8 +267,11 @@ function App() {
   const [deviceUserId, setDeviceUserId] = useState("");
   const [deviceRequests, setDeviceRequests] = useState([]);
   const [verificationRequests, setVerificationRequests] = useState([]);
-  const [verificationReason, setVerificationReason] = useState("");
-  const [verificationSessionId, setVerificationSessionId] = useState("");
+  const [staffQrToken, setStaffQrToken] = useState("");
+  const [staffQrExpiresAt, setStaffQrExpiresAt] = useState("");
+  const [staffQrWindowEndsAt, setStaffQrWindowEndsAt] = useState("");
+  const [studentQrBusy, setStudentQrBusy] = useState(false);
+  const staffQrTimerRef = useRef(null);
 
   const [newStudentName, setNewStudentName] = useState("");
   const [newStudentPhone, setNewStudentPhone] = useState("");
@@ -482,6 +598,7 @@ function App() {
     if (selectedSession && isStaff) {
       loadAttendanceRecords(selectedSession);
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAttendanceRecords([]);
     }
   }, [selectedSession, isStaff]);
@@ -853,7 +970,7 @@ function App() {
   async function loadSessions() {
     const { data, error } = await supabase
       .from("attendance_sessions")
-      .select("id, subject, session_date, is_open, created_by, is_custom, start_time, end_time, location")
+      .select("id, subject, session_date, is_open, created_by, created_at, is_custom, start_time, end_time, location")
       .order("session_date", { ascending: false })
       .order("created_at", { ascending: false });
 
@@ -904,7 +1021,6 @@ function App() {
   }
 
   // LOAD ALL RECORDS - STAFF ONLY
-  // Fetch attendance in pages so Supabase's row limit cannot truncate analytics.
   async function loadAllRecords() {
     if (!isStaff) return;
 
@@ -1228,8 +1344,6 @@ function App() {
     setMessage("");
 
     try {
-      // Use a dedicated RPC for custom sessions. The database now blocks
-      // custom sessions from being closed through the normal-session RPC.
       const closeRpc = selected.is_custom === true
         ? "admin_close_custom_session"
         : "close_attendance_session";
@@ -1329,140 +1443,77 @@ function App() {
     ]);
   }
 
-  // STUDENT GPS ATTENDANCE
-  async function markMyAttendance() {
-    if (isTeacher) return;
-
-    setBusy(true);
-    setError("");
-    setMessage("");
-
-    if (!profile?.student_id) {
-      setError(
-        "Your account is not linked. Please contact Admin."
-      );
-
-      setBusy(false);
+  // STAFF QR: token is signed and validated by Supabase; refresh on each 15-second bucket.
+  const loadStaffQr = useCallback(async (sessionId = selectedSession) => {
+    if (!isStaff || !sessionId) return;
+    const selected = sessions.find((item) => item.id === sessionId);
+    if (!selected?.is_open) {
+      setStaffQrToken("");
+      if (staffQrTimerRef.current) window.clearTimeout(staffQrTimerRef.current);
+      setError("Select an open attendance session to generate its QR.");
       return;
     }
-
-    if (!navigator.geolocation) {
-      setError("Location is not supported by this browser.");
-
-      setBusy(false);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { data, error } = await supabase.rpc(
-            "mark_my_attendance",
-            {
-              p_lat: position.coords.latitude,
-              p_lon: position.coords.longitude,
-              p_device_token: getDeviceToken(),
-            }
-          );
-
-          if (error) throw error;
-
-          const result = Array.isArray(data) ? data[0] : data;
-
-          if (result?.success === false) {
-            setError(
-              result.message || "Attendance could not be marked."
-            );
-          } else {
-            setMessage(
-              result?.message ||
-                "Attendance marked successfully!"
-            );
-
-            await loadMyAttendance();
-            await loadSessions();
-          }
-        } catch (err) {
-          setError(err.message);
-        } finally {
-          setBusy(false);
-        }
-      },
-      (geoError) => {
-        setError(
-          geoError.code === 1
-            ? "Location permission denied. Allow location access."
-            : geoError.code === 2
-            ? "Your location could not be determined."
-            : "Location request timed out. Try again."
-        );
-
-        setBusy(false);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      }
-    );
-  }
-
-  // ATTENDANCE VERIFICATION REQUESTS
-  async function submitAttendanceVerification(event) {
-    event.preventDefault();
-
-    if (isTeacher || !profile?.student_id) {
-      setError("Your student account is not linked.");
-      return;
-    }
-
-    const sessionId = verificationSessionId || todaySessions[0]?.id;
-    const reason = verificationReason.trim();
-
-    if (!sessionId) {
-      setError("There is no open class session available for a request.");
-      return;
-    }
-
-    if (reason.length < 5 || reason.length > 500) {
-      setError("Please enter a reason between 5 and 500 characters.");
-      return;
-    }
-
-    setBusy(true);
-    setError("");
-    setMessage("");
-
     try {
-      const { data, error } = await supabase.rpc(
-        "submit_attendance_verification_request",
-        {
-          p_session_id: sessionId,
-          p_reason: reason,
-        }
-      );
-
+      const { data, error } = await supabase.rpc("staff_generate_attendance_qr", {
+        p_session_id: sessionId,
+      });
       if (error) throw error;
-
       const result = Array.isArray(data) ? data[0] : data;
-      if (result?.success === false) {
-        throw new Error(result.message || "Could not submit the request.");
-      }
-
-      setVerificationReason("");
-      setMessage(
-        result?.message ||
-          "Attendance verification request submitted. CR/Admin will review it."
-      );
+      if (result?.success === false || !result?.token) throw new Error(result?.message || "Could not generate QR.");
+      setStaffQrToken(result.token);
+      setStaffQrExpiresAt(result.expires_at || "");
+      setStaffQrWindowEndsAt(result.window_ends_at || "");
+      setError("");
+      if (staffQrTimerRef.current) window.clearTimeout(staffQrTimerRef.current);
+      const nextRefresh = Math.max(250, new Date(result.expires_at).getTime() - Date.now() + 200);
+      staffQrTimerRef.current = window.setTimeout(() => loadStaffQr(sessionId), nextRefresh);
     } catch (err) {
-      setError(err.message || "Could not submit the request.");
+      setStaffQrToken("");
+      if (staffQrTimerRef.current) window.clearTimeout(staffQrTimerRef.current);
+      setError(err.message || "Could not generate attendance QR.");
+    }
+  }, [isStaff, sessions, selectedSession]);
+
+  async function submitScannedAttendanceQr(token) {
+    if (studentQrBusy) return;
+    setStudentQrBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data, error } = await supabase.rpc("submit_attendance_qr_request", {
+        p_token: token,
+      });
+      if (error) throw error;
+      const result = Array.isArray(data) ? data[0] : data;
+      if (result?.success === false) throw new Error(result.message || "QR request was not accepted.");
+      setMessage(result?.message || "Attendance request submitted. Waiting for Admin approval.");
+      await loadMyAttendance();
+    } catch (err) {
+      setError(err.message || "QR scan could not be submitted. Scan the latest QR again.");
     } finally {
-      setBusy(false);
+      setStudentQrBusy(false);
     }
   }
 
+  useEffect(() => {
+    if (!isStaff || active !== "attendance" || !selectedSession) {
+      if (staffQrTimerRef.current) window.clearTimeout(staffQrTimerRef.current);
+      return undefined;
+    }
+    const current = sessions.find((item) => item.id === selectedSession);
+    if (!current?.is_open) {
+      if (staffQrTimerRef.current) window.clearTimeout(staffQrTimerRef.current);
+      return undefined;
+    }
+    loadStaffQr(selectedSession);
+    return () => {
+      if (staffQrTimerRef.current) window.clearTimeout(staffQrTimerRef.current);
+    };
+  }, [isStaff, active, selectedSession, sessions, loadStaffQr]);
+
+  // ADMIN-ONLY ATTENDANCE REQUEST REVIEW
   async function loadAttendanceVerificationRequests() {
-    if (!isStaff) return;
+    if (!isAdmin) return;
 
     const { data, error } = await supabase.rpc(
       "admin_list_attendance_verification_requests"
@@ -1477,7 +1528,7 @@ function App() {
   }
 
   async function reviewAttendanceVerification(requestId, action) {
-    if (!isStaff) return;
+    if (!isAdmin) return;
 
     const note = window.prompt(
       action === "approve"
@@ -2090,12 +2141,13 @@ function App() {
                       </div>
 
                       <button
+                        type="button"
                         className="primary-btn"
                         onClick={() =>
                           setActive("my-attendance")
                         }
                       >
-                        Mark My Attendance
+                        Scan Class QR
                       </button>
                     </>
                   )}
@@ -2111,6 +2163,7 @@ function App() {
                   </p>
 
                   <button
+                    type="button"
                     className="primary-btn"
                     onClick={() =>
                       setActive("my-attendance")
@@ -2224,65 +2277,10 @@ function App() {
                       </div>
                     )}
 
-                  <p>
-                    Mark attendance during your eligible class
-                    time and at the configured classroom location.
-                  </p>
-
-                  <button
-                    className="primary-btn"
-                    onClick={markMyAttendance}
-                    disabled={busy}
-                  >
-                    {busy
-                      ? "Checking Location..."
-                      : "Mark Attendance"}
-                  </button>
-
-                  <div className="verification-request-box">
-                    <h3>GPS Attendance Problem?</h3>
-                    <p>
-                      If you are physically present in class but GPS attendance
-                      fails, submit a request. CR/Admin must verify it before
-                      your attendance can be corrected.
-                    </p>
-                    <form onSubmit={submitAttendanceVerification}>
-                      <label>Select Open Class Session</label>
-                      <select
-                        value={verificationSessionId || todaySessions[0]?.id || ""}
-                        onChange={(e) => setVerificationSessionId(e.target.value)}
-                        required
-                      >
-                        <option value="">Select an open session</option>
-                        {todaySessions.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.is_custom ? "[Custom Class] " : ""}{item.subject} — {formatDate(item.session_date)}
-                          </option>
-                        ))}
-                      </select>
-
-                      <label>Reason for GPS failure</label>
-                      <textarea
-                        value={verificationReason}
-                        onChange={(e) => setVerificationReason(e.target.value)}
-                        placeholder="Example: I was inside Room 24, but the portal showed Out of Class."
-                        rows={3}
-                        maxLength={500}
-                        required
-                      />
-                      <button
-                        className="primary-btn"
-                        disabled={busy || todaySessions.length === 0}
-                      >
-                        {busy ? "Submitting..." : "Request Attendance Verification"}
-                      </button>
-                    </form>
-                    {todaySessions.length === 0 && (
-                      <p className="verification-hint">
-                        No open attendance session is available right now.
-                      </p>
-                    )}
-                  </div>
+                  <p>Scan the live QR displayed by your Admin or CR during the first 20 minutes of the open class session. The QR refreshes every 15 seconds.</p>
+                  <StudentQrScanner onScan={submitScannedAttendanceQr} disabled={studentQrBusy} />
+                  {studentQrBusy && <p className="verification-hint">Submitting your attendance request...</p>}
+                  <p className="verification-hint">Your request goes to Admin for approval. Attendance is marked Present only after Admin approves it.</p>
                 </>
               )}
             </div>
@@ -2441,6 +2439,26 @@ function App() {
                   </option>
                 ))}
               </select>
+
+              {selectedSession && (() => {
+                const qrSession = sessions.find((item) => item.id === selectedSession);
+                if (!qrSession?.is_open) return null;
+                return (
+                  <div className="panel staff-qr-panel">
+                    <h3>Live Attendance QR</h3>
+                    <p>Show this QR on the classroom display. It refreshes every 15 seconds and accepts new requests only during the first 20 minutes after the session opens.</p>
+                    {staffQrToken ? (
+                      <div className="staff-qr-content">
+                        <QRCodeSVG value={staffQrToken} size={260} level="M" includeMargin />
+                        <p><strong>{qrSession.subject}</strong> · {formatDate(qrSession.session_date)}</p>
+                        <p className="verification-hint">Next QR refresh: {staffQrExpiresAt ? new Date(staffQrExpiresAt).toLocaleTimeString("en-IN") : "Refreshing"}</p>
+                        <p className="verification-hint">Submission window ends: {staffQrWindowEndsAt ? new Date(staffQrWindowEndsAt).toLocaleTimeString("en-IN") : "—"}</p>
+                      </div>
+                    ) : <p>Generating secure QR code...</p>}
+                    <button type="button" onClick={() => loadStaffQr(selectedSession)}>Refresh QR Now</button>
+                  </div>
+                );
+              })()}
 
               {selectedSession && (
                 <>
@@ -3085,12 +3103,12 @@ function App() {
         )}
 
         {/* ATTENDANCE VERIFICATION REQUESTS */}
-        {active === "attendance-requests" && isStaff && (
+        {active === "attendance-requests" && isAdmin && (
           <section className="page-content">
             <div className="panel">
               <h3>Attendance Verification Requests</h3>
               <p>
-                Review students who report GPS failure while physically present.
+                Review student QR attendance requests. CR accounts can generate QR codes but cannot view or review requests.
                 Approve only after checking their presence. Every decision needs
                 a review note and is recorded for audit.
               </p>
