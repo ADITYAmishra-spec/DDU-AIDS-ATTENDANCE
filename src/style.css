@@ -537,6 +537,29 @@ tbody tr:last-child td {
   gap: 6px;
 }
 
+#student-qr-camera-reader {
+  width: 100%;
+  min-height: 250px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #05080f;
+  border: 1px solid var(--line-dark);
+}
+
+#student-qr-camera-reader > div,
+#student-qr-camera-reader video {
+  width: 100% !important;
+  max-width: 100% !important;
+  border-radius: var(--radius-md);
+}
+
+#student-qr-camera-reader video {
+  display: block !important;
+  height: auto !important;
+  min-height: 240px !important;
+  object-fit: cover !important;
+}
+
 .forge-alert-ok {
   background: rgba(16, 185, 129, 0.14);
   color: #6ee7b7;
@@ -583,75 +606,5 @@ tbody tr:last-child td {
   .forge-shell {
     flex-direction: column;
     padding-bottom: 72px;
-  }
-
-  .forge-sidebar {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    height: auto;
-    padding: 8px 10px;
-    z-index: 60;
-    border-right: none;
-    border-top: 1px solid var(--line-dark);
-    box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.6);
-  }
-
-  .forge-sidebar-brand,
-  .forge-sidebar-foot {
-    display: none;
-  }
-
-  .forge-sidebar nav {
-    flex-direction: row;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .forge-sidebar nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .forge-sidebar nav button {
-    width: auto;
-    flex-shrink: 0;
-    padding: 8px 14px;
-    border-radius: 999px;
-    font-size: 0.8rem;
-  }
-
-  .forge-main {
-    padding: 12px 12px 24px;
-  }
-
-  .forge-topbar {
-    padding: 12px 14px;
-    margin-bottom: 12px;
-  }
-
-  .forge-banner-frame {
-    border-radius: var(--radius-lg);
-  }
-
-  .forge-banner-frame img {
-    max-height: 175px;
-  }
-
-  .forge-stats {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-
-  .forge-card {
-    padding: 16px;
-    border-radius: var(--radius-lg);
-  }
-
-  .forge-btn-primary {
-    width: 100%;
   }
 }
