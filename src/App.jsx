@@ -1474,6 +1474,7 @@ function App() {
     }
   }, [isStaff, sessions, selectedSession]);
 
+  
   async function submitScannedAttendanceQr(token) {
     if (studentQrBusy) return;
     setStudentQrBusy(true);
@@ -1486,7 +1487,7 @@ function App() {
       if (error) throw error;
       const result = Array.isArray(data) ? data[0] : data;
       if (result?.success === false) throw new Error(result.message || "QR request was not accepted.");
-      setMessage(result?.message || "Attendance request submitted. Waiting for Admin approval.");
+      setMessage(result?.message || "GREAT!Wait for random verification");
       await loadMyAttendance();
     } catch (err) {
       setError(err.message || "QR scan could not be submitted. Scan the latest QR again.");
@@ -1494,6 +1495,8 @@ function App() {
       setStudentQrBusy(false);
     }
   }
+    
+
 
   useEffect(() => {
     if (!isStaff || active !== "attendance" || !selectedSession) {
