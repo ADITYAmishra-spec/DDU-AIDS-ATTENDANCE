@@ -2,14 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { supabase } from "./supabase.js";
-import campusImage from "./assets/ddu-campus.jpg";
-import universityLogo from "./assets/ddu-logo.jpg";
-import dashboardBanner from "./assets/banner-dashboard.jpg.jpg";
-import attendanceBanner from "./assets/banner-attendance.jpg.jpg";
-import punctualityIllustration from "./assets/char-punctual.png.png";
-import teacherIllustration from "./assets/char-teacher.png.png";
-import timetableIllustration from "./assets/char-timetable.png.png";
-import stackIllustration from "./assets/hero.png";
+import loginHeroImg from "./assets/login-hero.jpg";
+import dashboardBannerImg from "./assets/dashboard-banner.jpg";
+import myAttendanceBannerImg from "./assets/my-attendance-banner.jpg";
+import todaysAttendanceBannerImg from "./assets/todays-attendance-banner.jpg";
 import "./style.css";
 
 const days = {
@@ -78,7 +74,7 @@ function percentage(present, total) {
 
 function Stat({ title, value, color }) {
   return (
-    <div className="stat-card">
+    <div className="forge-stat-card">
       <p>{title}</p>
       <h2 style={{ color: color || "inherit" }}>{value}</h2>
     </div>
@@ -186,14 +182,14 @@ function StudentQrScanner({ onScan, disabled }) {
   }, [cameraActive, disabled]);
 
   return (
-    <div className="qr-scanner-panel">
+    <div className="forge-qr-box">
       <div id="student-qr-camera-reader" />
-      {cameraError && <p className="error-message">{cameraError}</p>}
+      {cameraError && <p className="forge-alert-err">{cameraError}</p>}
 
       {!cameraActive ? (
         <button
           type="button"
-          className="primary-btn"
+          className="forge-btn-primary"
           onClick={() => {
             setCameraError("");
             setCameraActive(true);
@@ -205,6 +201,7 @@ function StudentQrScanner({ onScan, disabled }) {
       ) : (
         <button
           type="button"
+          className="forge-btn-ghost"
           onClick={() => {
             setCameraActive(false);
             setStartingCamera(false);
@@ -215,7 +212,7 @@ function StudentQrScanner({ onScan, disabled }) {
         </button>
       )}
 
-      <p className="verification-hint">
+      <p className="forge-hint">
         Strictly live camera QR scan only. Gallery ya file upload allowed nahi hai.
       </p>
     </div>
@@ -295,9 +292,6 @@ function App() {
   const isTeacher = role === "teacher";
   const canViewData = isStaff || isTeacher;
 
-  // Block other accounts using the exact display name "Aditya".
-  // This is a UI restriction only; the Supabase admin allowlist/RLS
-  // remains the actual security boundary.
   const isUnauthorizedAditya =
     session?.user?.user_metadata?.full_name?.trim().toLowerCase() ===
       "aditya" &&
@@ -463,7 +457,6 @@ function App() {
     myClosedRecords.length
   );
 
-  // INITIAL AUTHENTICATION
   useEffect(() => {
     let mounted = true;
 
@@ -530,7 +523,6 @@ function App() {
     };
   }, []);
 
-  // AUTOMATIC DATA REFRESH
   useEffect(() => {
     if (!session || !profile) return;
     if (!recoveryMode && deviceUserId !== session.user.id) return;
@@ -544,10 +536,7 @@ function App() {
       refreshing = true;
 
       try {
-        const tasks = [
-          loadTimetable(),
-          loadSessions(),
-        ];
+        const tasks = [loadTimetable(), loadSessions()];
 
         if (isStaff) {
           tasks.push(loadStudents());
@@ -593,17 +582,14 @@ function App() {
     recoveryMode,
   ]);
 
-  // LOAD ATTENDANCE WHEN SESSION CHANGES
   useEffect(() => {
     if (selectedSession && isStaff) {
       loadAttendanceRecords(selectedSession);
     } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAttendanceRecords([]);
     }
   }, [selectedSession, isStaff]);
 
-  // PROFILE
   async function loadProfile(userId) {
     const { data, error } = await supabase
       .from("profiles")
@@ -619,7 +605,6 @@ function App() {
     setProfile(data);
   }
 
-  // REGISTER OR VERIFY THE CURRENT BROWSER DEVICE
   useEffect(() => {
     if (!session?.user?.id || !profile?.id) return;
     if (recoveryMode) return;
@@ -687,7 +672,6 @@ function App() {
     };
   }, [session?.user?.id, profile?.id, profile?.role, recoveryMode]);
 
-  // AUTHENTICATION
   async function handleAuth(event) {
     event.preventDefault();
 
@@ -836,7 +820,6 @@ function App() {
     setError("");
   }
 
-  // TEACHER SUBJECTS
   async function getMyTeacherSubjects() {
     if (!profile?.id) return [];
 
@@ -853,7 +836,6 @@ function App() {
     return [...new Set((data || []).map((r) => r.subject_code))];
   }
 
-  // TEACHER REPORTS - RPC ONLY
   async function loadTeacherReports() {
     if (!isTeacher || !profile?.id) return;
 
@@ -904,7 +886,6 @@ function App() {
     }
   }
 
-  // LOAD STUDENTS
   async function loadStudents() {
     if (isTeacher) {
       await loadTeacherReports();
@@ -924,7 +905,6 @@ function App() {
     setStudents(data || []);
   }
 
-  // LOAD ADMIN TEACHER ROSTER
   async function loadTeachers() {
     if (!isAdmin) return;
 
@@ -941,7 +921,6 @@ function App() {
     setTeachers(data || []);
   }
 
-  // LOAD TIMETABLE
   async function loadTimetable() {
     const { data, error } = await supabase
       .from("class_timetable")
@@ -966,7 +945,6 @@ function App() {
     setTimetable(rows);
   }
 
-  // LOAD SESSIONS
   async function loadSessions() {
     const { data, error } = await supabase
       .from("attendance_sessions")
@@ -1003,7 +981,6 @@ function App() {
     });
   }
 
-  // LOAD SELECTED SESSION RECORDS - STAFF ONLY
   async function loadAttendanceRecords(sessionId) {
     if (!isStaff) return;
 
@@ -1020,7 +997,6 @@ function App() {
     setAttendanceRecords(data || []);
   }
 
-  // LOAD ALL RECORDS - STAFF ONLY
   async function loadAllRecords() {
     if (!isStaff) return;
 
@@ -1055,7 +1031,6 @@ function App() {
     }
   }
 
-  // LOAD PERSONAL ATTENDANCE
   async function loadMyAttendance() {
     if (!profile?.student_id || isTeacher) return;
 
@@ -1075,7 +1050,6 @@ function App() {
     setMyAttendance(data || []);
   }
 
-  // ADD STUDENT
   async function addStudent(event) {
     event.preventDefault();
 
@@ -1104,7 +1078,6 @@ function App() {
     setBusy(false);
   }
 
-  // LINK STUDENT ACCOUNT
   async function linkStudent(event) {
     event.preventDefault();
 
@@ -1139,7 +1112,6 @@ function App() {
     setBusy(false);
   }
 
-  // ADMIN LINK TEACHER ACCOUNT
   async function linkTeacherAccount(event) {
     event.preventDefault();
 
@@ -1187,7 +1159,6 @@ function App() {
     }
   }
 
-  // CREATE MANUAL ATTENDANCE SESSION
   async function createAttendanceSession(event) {
     event.preventDefault();
 
@@ -1320,7 +1291,6 @@ function App() {
     }
   }
 
-  // CLOSE SESSION AND MARK REMAINING STUDENTS ABSENT
   async function closeSession() {
     if (!isStaff || !selectedSession) return;
 
@@ -1382,7 +1352,6 @@ function App() {
     }
   }
 
-  // UPDATE ATTENDANCE MANUALLY
   async function updateAttendance(studentId, status) {
     if (!isStaff) return;
 
@@ -1443,7 +1412,6 @@ function App() {
     ]);
   }
 
-  // STAFF QR: token is signed and validated by Supabase; refresh on each 15-second bucket.
   const loadStaffQr = useCallback(async (sessionId = selectedSession) => {
     if (!isStaff || !sessionId) return;
     const selected = sessions.find((item) => item.id === sessionId);
@@ -1474,7 +1442,6 @@ function App() {
     }
   }, [isStaff, sessions, selectedSession]);
 
-  
   async function submitScannedAttendanceQr(token) {
     if (studentQrBusy) return;
     setStudentQrBusy(true);
@@ -1495,8 +1462,6 @@ function App() {
       setStudentQrBusy(false);
     }
   }
-    
-
 
   useEffect(() => {
     if (!isStaff || active !== "attendance" || !selectedSession) {
@@ -1514,7 +1479,6 @@ function App() {
     };
   }, [isStaff, active, selectedSession, sessions, loadStaffQr]);
 
-  // ADMIN-ONLY ATTENDANCE REQUEST REVIEW
   async function loadAttendanceVerificationRequests() {
     if (!isAdmin) return;
 
@@ -1583,7 +1547,6 @@ function App() {
     }
   }
 
-  // EXPORT ANALYTICS CSV
   function exportCSV() {
     let rows;
 
@@ -1645,7 +1608,6 @@ function App() {
     URL.revokeObjectURL(url);
   }
 
-  // TEACHER SUBJECT SELECTOR
   function changeTeacherSubject(subject) {
     setTeacherSubjectSelected(subject);
 
@@ -1661,20 +1623,20 @@ function App() {
     setSearch("");
   }
 
-  // LOADING SCREEN
   if (loading) {
     return (
-      <div className="login-page">
-        <h2>Loading DDU AIDS Portal...</h2>
+      <div className="forge-auth-shell">
+        <div className="forge-auth-card">
+          <h2>Loading DDU AIDS Portal...</h2>
+        </div>
       </div>
     );
   }
 
-  // PASSWORD RECOVERY SCREEN
   if (recoveryMode) {
     return (
-      <div className="login-page">
-        <div className="login-box">
+      <div className="forge-auth-shell">
+        <div className="forge-auth-card">
           <h1>DDU AIDS</h1>
           <p>Set a new password</p>
           <form onSubmit={handlePasswordUpdate}>
@@ -1696,182 +1658,180 @@ function App() {
               minLength={6}
               required
             />
-            <button className="primary-btn" disabled={busy}>
+            <button className="forge-btn-primary" disabled={busy}>
               {busy ? "Updating..." : "Update Password"}
             </button>
           </form>
-          {message && <p className="success-message">{message}</p>}
-          {error && <p className="error-message">{error}</p>}
+          {message && <p className="forge-alert-ok">{message}</p>}
+          {error && <p className="forge-alert-err">{error}</p>}
         </div>
       </div>
     );
   }
 
-  // LOGIN / SIGNUP SCREEN
   if (!session) {
     return (
-      <div className="login-page login-split">
-        <section
-          className="login-hero"
-          style={{ backgroundImage: `url(${campusImage})` }}
-          aria-label="Deen Dayal Upadhyaya University campus"
-        >
-          <div className="hero-title">
-            <img className="hero-crest" src={universityLogo} alt="DDU university logo" />
-            <h1>Deen Dayal</h1>
-            <h2>Upadhyaya University</h2>
-            <p>B.Tech Artificial Intelligence &amp; Data Science</p>
-          </div>
-          <img className="hero-stack" src={stackIllustration} alt="" aria-hidden="true" />
-        </section>
-        <div className="login-box">
-          <img className="box-crest" src={universityLogo} alt="DDU university logo" />
-          <h1>DDU AIDS</h1>
-          <p>Attendance Management Portal</p>
+      <div className="forge-auth-shell">
+        <div className="forge-auth-grid">
+          <section className="forge-auth-visual">
+            <img
+              src={loginHeroImg}
+              alt="Deen Dayal Upadhyay Gorakhpur University Smart Attendance Portal"
+            />
+          </section>
 
-          {forgotMode ? (
-            <form onSubmit={handleForgotPassword}>
-              <label>Email Address</label>
-              <input
-                type="email"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="Enter your registered email"
-                required
-              />
-              <button className="primary-btn" disabled={busy}>
-                {busy ? "Please wait..." : "Send Reset Link"}
-              </button>
-              <p>
+          <div className="forge-auth-card">
+            <div className="forge-card-head">
+              <div>
+                <h2>{isSignup ? "Create Account" : "Sign In"}</h2>
+                <p>DDU B.Tech AI &amp; DS Attendance Portal</p>
+              </div>
+            </div>
+
+            {forgotMode ? (
+              <form onSubmit={handleForgotPassword}>
+                <label>Email Address</label>
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="Enter your registered email"
+                  required
+                />
+                <button className="forge-btn-primary" disabled={busy}>
+                  {busy ? "Please wait..." : "Send Reset Link"}
+                </button>
+                <p className="forge-switch-line">
+                  <button
+                    type="button"
+                    className="forge-link-btn"
+                    onClick={() => {
+                      setForgotMode(false);
+                      setError("");
+                      setMessage("");
+                    }}
+                  >
+                    Back to Login
+                  </button>
+                </p>
+              </form>
+            ) : (
+              <form onSubmit={handleAuth}>
+                {isSignup && (
+                  <>
+                    <label>Account Type</label>
+
+                    <select
+                      value={signupType}
+                      onChange={(e) => setSignupType(e.target.value)}
+                    >
+                      <option value="student">Student</option>
+                      <option value="teacher">Teacher</option>
+                    </select>
+
+                    <label>Full Name</label>
+                    <input
+                      value={signupName}
+                      onChange={(e) => setSignupName(e.target.value)}
+                      placeholder="Enter full name"
+                      required
+                    />
+
+                    <label>Mobile Number</label>
+                    <input
+                      type="tel"
+                      value={signupPhone}
+                      onChange={(e) => setSignupPhone(e.target.value)}
+                      placeholder="Enter registered mobile number"
+                      required
+                    />
+                  </>
+                )}
+
+                <label>Email Address</label>
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="Enter email"
+                  required
+                />
+
+                <label>Password</label>
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Enter password"
+                  required
+                />
+
+                <button className="forge-btn-primary" disabled={busy}>
+                  {busy
+                    ? "Please wait..."
+                    : isSignup
+                    ? "Create Account"
+                    : "Login"}
+                </button>
+              </form>
+            )}
+
+            {!forgotMode && !isSignup && (
+              <p className="forge-forgot-row">
                 <button
                   type="button"
-                  className="text-btn"
+                  className="forge-link-btn"
                   onClick={() => {
-                    setForgotMode(false);
+                    setForgotMode(true);
                     setError("");
                     setMessage("");
                   }}
                 >
-                  Back to Login
+                  Forgot Password?
                 </button>
               </p>
-            </form>
-          ) : (
-            <form onSubmit={handleAuth}>
-              {isSignup && (
-                <>
-                  <label>Account Type</label>
+            )}
 
-                  <select
-                    value={signupType}
-                    onChange={(e) => setSignupType(e.target.value)}
-                  >
-                    <option value="student">Student</option>
-                    <option value="teacher">Teacher</option>
-                  </select>
+            {!forgotMode && (
+              <p className="forge-switch-line">
+                {isSignup
+                  ? "Already have an account?"
+                  : "New student or teacher?"}{" "}
+                <button
+                  type="button"
+                  className="forge-link-btn"
+                  onClick={() => {
+                    setIsSignup(!isSignup);
+                    setError("");
+                    setMessage("");
+                  }}
+                >
+                  {isSignup ? "Login" : "Create Account"}
+                </button>
+              </p>
+            )}
 
-                  <label>Full Name</label>
-                  <input
-                    value={signupName}
-                    onChange={(e) => setSignupName(e.target.value)}
-                    placeholder="Enter full name"
-                    required
-                  />
+            {message && (
+              <p className="forge-alert-ok">{message}</p>
+            )}
 
-                  <label>Mobile Number</label>
-                  <input
-                    type="tel"
-                    value={signupPhone}
-                    onChange={(e) => setSignupPhone(e.target.value)}
-                    placeholder="Enter registered mobile number"
-                    required
-                  />
-                </>
-              )}
-
-              <label>Email Address</label>
-              <input
-                type="email"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="Enter email"
-                required
-              />
-
-              <label>Password</label>
-              <input
-                type="password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="Enter password"
-                required
-              />
-
-              <button className="primary-btn" disabled={busy}>
-                {busy
-                  ? "Please wait..."
-                  : isSignup
-                  ? "Create Account"
-                  : "Login"}
-              </button>
-            </form>
-          )}
-
-          {!forgotMode && !isSignup && (
-            <p style={{ marginTop: 12, textAlign: "right" }}>
-              <button
-                type="button"
-                className="text-btn"
-                onClick={() => {
-                  setForgotMode(true);
-                  setError("");
-                  setMessage("");
-                }}
-              >
-                Forgot Password?
-              </button>
-            </p>
-          )}
-
-          {!forgotMode && (
-            <p>
-              {isSignup
-                ? "Already have an account?"
-                : "New student or teacher?"}{" "}
-              <button
-                className="text-btn"
-                onClick={() => {
-                  setIsSignup(!isSignup);
-                  setError("");
-                  setMessage("");
-                }}
-              >
-                {isSignup ? "Login" : "Create Account"}
-              </button>
-            </p>
-          )}
-
-          {message && (
-            <p className="success-message">{message}</p>
-          )}
-
-          {error && (
-            <p className="error-message">{error}</p>
-          )}
+            {error && (
+              <p className="forge-alert-err">{error}</p>
+            )}
+          </div>
         </div>
       </div>
     );
   }
 
-  // UNAUTHORIZED DISPLAY-NAME GATE
   if (session && profile && isUnauthorizedAditya) {
     return (
-      <div className="login-page">
-        <div className="login-box">
+      <div className="forge-auth-shell">
+        <div className="forge-auth-card">
           <h1>DDU AIDS</h1>
           <h2>Access Restricted</h2>
           <p>beta abhi chote hai bade ho jaye fir papa se panga lena</p>
-          <button className="primary-btn" onClick={handleLogout}>
+          <button className="forge-btn-primary" onClick={handleLogout}>
             Logout
           </button>
         </div>
@@ -1879,15 +1839,14 @@ function App() {
     );
   }
 
-  // DEVICE APPROVAL GATE — STUDENTS AND TEACHERS
   if (
     profile &&
     (deviceUserId !== session?.user?.id ||
       !["approved", "exempt"].includes(deviceStatus))
   ) {
     return (
-      <div className="login-page">
-        <div className="login-box">
+      <div className="forge-auth-shell">
+        <div className="forge-auth-card">
           <h1>DDU AIDS</h1>
           <p>Registered Device Security</p>
           <h3>
@@ -1903,7 +1862,7 @@ function App() {
             {deviceMessage ||
               "This account can only be used after its registered device is approved."}
           </p>
-          <button className="primary-btn" onClick={handleLogout}>
+          <button className="forge-btn-primary" onClick={handleLogout}>
             Logout
           </button>
         </div>
@@ -1911,13 +1870,14 @@ function App() {
     );
   }
 
-  // MAIN APPLICATION
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <h2>DDU AIDS</h2>
-          <p>Attendance Portal</p>
+    <div className="forge-shell">
+      <aside className="forge-sidebar">
+        <div className="forge-sidebar-brand">
+          <div>
+            <h2>DDU AIDS</h2>
+            <p>Attendance Portal</p>
+          </div>
         </div>
 
         <nav>
@@ -1947,52 +1907,46 @@ function App() {
             ))}
         </nav>
 
-        <div className="sidebar-bottom">
-          <p>Attendance Portal</p>
-          <span className="role-label">
-            {role.toUpperCase()}
-          </span>
+        <div className="forge-sidebar-foot">
+          <span className="forge-role-pill">{role.toUpperCase()}</span>
           <button onClick={handleLogout}>Logout</button>
         </div>
       </aside>
 
-      <main className="main-content">
-        <header className="topbar">
+      <main className="forge-main">
+        <header className="forge-topbar">
           <div>
             <h2>
               {menuItems.find((i) => i.id === active)?.label}
             </h2>
             <p>
-              DDU B.Tech Artificial Intelligence & Data Science
+              DDU B.Tech Artificial Intelligence &amp; Data Science
             </p>
           </div>
+          <span className="forge-role-pill">{role.toUpperCase()}</span>
         </header>
 
         {message && (
-          <div className="success-message">{message}</div>
+          <div className="forge-alert-ok">{message}</div>
         )}
 
         {error && (
-          <div className="error-message">{error}</div>
+          <div className="forge-alert-err">{error}</div>
         )}
 
         {/* DASHBOARD */}
         {active === "dashboard" && (
-          <section className="page-content">
-            <div className="welcome-panel">
-              <img className="welcome-banner" src={dashboardBanner} alt="DDU campus and attendance analytics" />
-              <div className="welcome-copy">
-                <span className="welcome-kicker">DEEN DAYAL UPADHYAYA UNIVERSITY · AIDS</span>
-                <h2>Welcome back to your campus</h2>
-                <p>{role.toUpperCase()}</p>
-                <span className="welcome-note">Your classes, attendance and progress in one place.</span>
-              </div>
-              <span className="welcome-chip">ATTENDANCE PORTAL</span>
+          <section className="forge-page">
+            <div className="forge-banner-frame">
+              <img
+                src={dashboardBannerImg}
+                alt="DDU AI & DS Branch Dashboard Banner"
+              />
             </div>
 
             {canViewData ? (
               <>
-                <div className="stats-grid">
+                <div className="forge-stats">
                   <Stat
                     title="Total Students"
                     value={students.length}
@@ -2005,10 +1959,11 @@ function App() {
                         ? teacherSubjects.length
                         : sessions.filter((s) => s.is_open).length
                     }
+                    color="#f59e0b"
                   />
 
                   <Stat
-                    title={isTeacher ? "Closed Sessions" : "Closed Sessions"}
+                    title="Closed Sessions"
                     value={
                       isTeacher
                         ? Number(selectedTeacherReport[0]?.total_sessions || 0)
@@ -2024,12 +1979,12 @@ function App() {
                           s.total > 0 && s.percentage < 75
                       ).length
                     }
-                    color="#dc5555"
+                    color="#fb7185"
                   />
                 </div>
 
                 {isTeacher && (
-                  <div className="panel">
+                  <div className="forge-card">
                     <h3>My Assigned Subjects</h3>
                     {teacherSubjects.length ? (
                       <p>{teacherSubjects.join(" · ")}</p>
@@ -2039,15 +1994,14 @@ function App() {
                   </div>
                 )}
 
-                <div className="panel">
-                  <div className="illustrated-panel-heading">
-                    <div><span className="section-eyebrow">STAY ON TRACK</span><h3>Quick Links</h3></div>
-                    <img src={punctualityIllustration} alt="Student celebrating punctual attendance" />
-                  </div>
+                <div className="forge-card">
+                  <span className="forge-eyebrow">QUICK ACTIONS</span>
+                  <h3>Workspace Shortcuts</h3>
 
-                  <div className="quick-links">
+                  <div className="forge-actions">
                     {isStaff && (
                       <button
+                        className="forge-btn-primary"
                         onClick={() => setActive("attendance")}
                       >
                         Manage Attendance
@@ -2055,12 +2009,14 @@ function App() {
                     )}
 
                     <button
+                      className="forge-btn-ghost"
                       onClick={() => setActive("analytics")}
                     >
                       Open Analytics
                     </button>
 
                     <button
+                      className="forge-btn-ghost"
                       onClick={() => setActive("timetable")}
                     >
                       View Timetable
@@ -2068,13 +2024,19 @@ function App() {
                   </div>
                 </div>
 
-                <div className="panel">
+                <div className="forge-card">
+                  <div className="forge-banner-frame forge-banner-compact">
+                    <img
+                      src={todaysAttendanceBannerImg}
+                      alt="Today's Attendance Tracking & Real-Time Analytics"
+                    />
+                  </div>
                   <h3>Today's Live Sessions</h3>
 
                   {todaySessions.length === 0 ? (
                     <p>No open attendance sessions right now.</p>
                   ) : (
-                    <div className="table-wrapper">
+                    <div className="forge-table-wrap">
                       <table>
                         <thead>
                           <tr>
@@ -2087,9 +2049,9 @@ function App() {
                         <tbody>
                           {todaySessions.map((s) => (
                             <tr key={s.id}>
-                              <td>{s.is_custom && <span className="custom-session-badge">Custom Class</span>} {s.subject}{s.is_custom && <> · {formatTime(s.start_time)}–{formatTime(s.end_time)}{s.location ? ` · ${s.location}` : ""}</>}</td>
+                              <td>{s.is_custom && <span className="forge-badge">Custom Class</span>} {s.subject}{s.is_custom && <> · {formatTime(s.start_time)}–{formatTime(s.end_time)}{s.location ? ` · ${s.location}` : ""}</>}</td>
                               <td>{formatDate(s.session_date)}</td>
-                              <td className="status-present">
+                              <td className="forge-ok">
                                 OPEN
                               </td>
                             </tr>
@@ -2102,11 +2064,15 @@ function App() {
               </>
             ) : (
               <>
-                <div className="panel">
-                  <div className="illustrated-panel-heading student-class-heading">
-                    <div><span className="section-eyebrow">YOUR CAMPUS DAY</span><h3>Today's Live Classes</h3></div>
-                    <img src={teacherIllustration} alt="Student using a tablet to mark attendance" />
+                <div className="forge-card">
+                  <div className="forge-banner-frame forge-banner-compact">
+                    <img
+                      src={todaysAttendanceBannerImg}
+                      alt="Today's Attendance Tracking & Real-Time Analytics"
+                    />
                   </div>
+                  <span className="forge-eyebrow">TODAY'S SCHEDULE</span>
+                  <h3>Today's Live Classes</h3>
 
                   {todaySessions.length === 0 ? (
                     <p>
@@ -2119,7 +2085,7 @@ function App() {
                         Attendance is currently open for:
                       </p>
 
-                      <div className="table-wrapper">
+                      <div className="forge-table-wrap">
                         <table>
                           <thead>
                             <tr>
@@ -2132,9 +2098,9 @@ function App() {
                           <tbody>
                             {todaySessions.map((s) => (
                               <tr key={s.id}>
-                                <td>{s.is_custom && <span className="custom-session-badge">Custom Class</span>} {s.subject}{s.is_custom && <> · {formatTime(s.start_time)}–{formatTime(s.end_time)}{s.location ? ` · ${s.location}` : ""}</>}</td>
+                                <td>{s.is_custom && <span className="forge-badge">Custom Class</span>} {s.subject}{s.is_custom && <> · {formatTime(s.start_time)}–{formatTime(s.end_time)}{s.location ? ` · ${s.location}` : ""}</>}</td>
                                 <td>{formatDate(s.session_date)}</td>
-                                <td className="status-present">
+                                <td className="forge-ok">
                                   OPEN
                                 </td>
                               </tr>
@@ -2145,7 +2111,7 @@ function App() {
 
                       <button
                         type="button"
-                        className="primary-btn"
+                        className="forge-btn-primary"
                         onClick={() =>
                           setActive("my-attendance")
                         }
@@ -2156,7 +2122,13 @@ function App() {
                   )}
                 </div>
 
-                <div className="panel">
+                <div className="forge-card">
+                  <div className="forge-banner-frame forge-banner-compact">
+                    <img
+                      src={myAttendanceBannerImg}
+                      alt="My Attendance Personal Record & Semester Progress Tracker"
+                    />
+                  </div>
                   <h3>My Attendance</h3>
 
                   <p>
@@ -2167,7 +2139,7 @@ function App() {
 
                   <button
                     type="button"
-                    className="primary-btn"
+                    className="forge-btn-primary"
                     onClick={() =>
                       setActive("my-attendance")
                     }
@@ -2182,14 +2154,12 @@ function App() {
 
         {/* TIMETABLE */}
         {active === "timetable" && (
-          <section className="page-content">
-            <div className="panel">
-              <div className="illustrated-panel-heading timetable-heading">
-                <div><span className="section-eyebrow">PLAN YOUR WEEK</span><h3>{isTeacher ? "My Assigned Timetable" : "Official Class Timetable"}</h3></div>
-                <img src={timetableIllustration} alt="Student reviewing a class calendar" />
-              </div>
+          <section className="forge-page">
+            <div className="forge-card">
+              <span className="forge-eyebrow">WEEKLY SCHEDULE</span>
+              <h3>{isTeacher ? "My Assigned Timetable" : "Official Class Timetable"}</h3>
 
-              <div className="table-wrapper">
+              <div className="forge-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -2240,8 +2210,15 @@ function App() {
 
         {/* MY ATTENDANCE */}
         {active === "my-attendance" && (
-          <section className="page-content">
-            <div className="panel">
+          <section className="forge-page">
+            <div className="forge-banner-frame">
+              <img
+                src={myAttendanceBannerImg}
+                alt="My Attendance Personal Record & Semester Progress Tracker"
+              />
+            </div>
+
+            <div className="forge-card">
               <h3>My Attendance</h3>
 
               {!profile?.student_id ? (
@@ -2250,7 +2227,7 @@ function App() {
                 </p>
               ) : (
                 <>
-                  <div className="stats-grid">
+                  <div className="forge-stats">
                     <Stat
                       title="Closed Classes"
                       value={myClosedRecords.length}
@@ -2259,7 +2236,7 @@ function App() {
                     <Stat
                       title="Present"
                       value={myPresent}
-                      color="#159767"
+                      color="#10b981"
                     />
 
                     <Stat
@@ -2267,31 +2244,31 @@ function App() {
                       value={`${myPercentage}%`}
                       color={
                         myPercentage < 75
-                          ? "#dc5555"
-                          : "#159767"
+                          ? "#fb7185"
+                          : "#10b981"
                       }
                     />
                   </div>
 
                   {myClosedRecords.length > 0 &&
                     myPercentage < 75 && (
-                      <div className="error-message">
+                      <div className="forge-alert-err">
                         Warning: Your attendance is below 75%.
                       </div>
                     )}
 
                   <p>Scan the live QR displayed by your Admin or CR during the first 20 minutes of the open class session. The QR refreshes every 15 seconds.</p>
                   <StudentQrScanner onScan={submitScannedAttendanceQr} disabled={studentQrBusy} />
-                  {studentQrBusy && <p className="verification-hint">Submitting your attendance request...</p>}
-                  <p className="verification-hint">Your request goes to Admin for approval. Attendance is marked Present only after Admin approves it.</p>
+                  {studentQrBusy && <p className="forge-hint">Submitting your attendance request...</p>}
+                  <p className="forge-hint">Your request goes to Admin for approval. Attendance is marked Present only after Admin approves it.</p>
                 </>
               )}
             </div>
 
-            <div className="panel">
+            <div className="forge-card">
               <h3>Attendance History</h3>
 
-              <div className="table-wrapper">
+              <div className="forge-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -2318,8 +2295,8 @@ function App() {
                         <td
                           className={
                             r.status === "present"
-                              ? "status-present"
-                              : "status-absent"
+                              ? "forge-ok"
+                              : "forge-bad"
                           }
                         >
                           {r.status.toUpperCase()}
@@ -2349,17 +2326,21 @@ function App() {
 
         {/* STAFF ATTENDANCE */}
         {active === "attendance" && isStaff && (
-          <section className="page-content">
-            <div className="attendance-visual-banner">
-              <img src={attendanceBanner} alt="Attendance management" />
-              <div><span>DDU AIDS</span><h3>Attendance Management</h3></div>
+          <section className="forge-page">
+            <div className="forge-banner-frame">
+              <img
+                src={todaysAttendanceBannerImg}
+                alt="Today's Attendance Tracking & Live QR Controls"
+              />
             </div>
+
             {isAdmin && (
               <>
-                <div className="panel custom-session-panel">
+                <div className="forge-card">
+                  <span className="forge-eyebrow">ADMIN CONTROLS</span>
                   <h3>Create Custom Class Session</h3>
-                  <p>Admin only. Custom sessions are clearly marked and do not change the regular timetable. The session starts closed; open it during the scheduled window, then use the existing close action to mark remaining students absent.</p>
-                  <form onSubmit={createCustomSession} className="custom-session-form">
+                  <p>Custom sessions are clearly marked and do not change the regular timetable. Open it during the scheduled window, then close to mark remaining students absent.</p>
+                  <form onSubmit={createCustomSession}>
                     <label>Subject</label>
                     <input value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} placeholder="Example: AID101" maxLength={120} required />
                     <label>Date</label>
@@ -2370,12 +2351,12 @@ function App() {
                     <input type="time" value={customEndTime} onChange={(e) => setCustomEndTime(e.target.value)} required />
                     <label>Room / Location <span className="optional-label">(optional)</span></label>
                     <input value={customLocation} onChange={(e) => setCustomLocation(e.target.value)} placeholder="Example: Room 24" maxLength={160} />
-                    <button className="primary-btn" disabled={busy}>{busy ? "Saving..." : "Schedule Custom Session"}</button>
+                    <button className="forge-btn-primary" disabled={busy}>{busy ? "Saving..." : "Schedule Custom Session"}</button>
                   </form>
                 </div>
-                <div className="panel">
+                <div className="forge-card">
                   <h3>Manage Custom Sessions</h3>
-                  <div className="table-wrapper">
+                  <div className="forge-table-wrap">
                     <table>
                       <thead><tr><th>Subject</th><th>Date</th><th>Time</th><th>Room / Location</th><th>Status</th><th>Action</th></tr></thead>
                       <tbody>
@@ -2384,7 +2365,7 @@ function App() {
                           const today = getIndiaDate();
                           const nowTime = `${String(localNow.getHours()).padStart(2, "0")}:${String(localNow.getMinutes()).padStart(2, "0")}`;
                           const inWindow = s.session_date === today && nowTime >= String(s.start_time || "").slice(0, 5) && nowTime < String(s.end_time || "").slice(0, 5);
-                          return <tr key={s.id}><td>{s.subject} <span className="custom-session-badge">Custom Class</span></td><td>{formatDate(s.session_date)}</td><td>{formatTime(s.start_time)}–{formatTime(s.end_time)}</td><td>{s.location || "—"}</td><td>{s.is_open ? "Open" : "Closed"}</td><td>{!s.is_open && inWindow ? <button className="primary-btn" type="button" disabled={busy} onClick={() => openCustomSession(s.id)}>Open Session</button> : !s.is_open ? "Available during scheduled time" : "Use close action below"}</td></tr>;
+                          return <tr key={s.id}><td>{s.subject} <span className="forge-badge">Custom Class</span></td><td>{formatDate(s.session_date)}</td><td>{formatTime(s.start_time)}–{formatTime(s.end_time)}</td><td>{s.location || "—"}</td><td>{s.is_open ? "Open" : "Closed"}</td><td>{!s.is_open && inWindow ? <button className="forge-btn-primary" type="button" disabled={busy} onClick={() => openCustomSession(s.id)}>Open Session</button> : !s.is_open ? "Available during scheduled time" : "Use close action below"}</td></tr>;
                         })}
                         {!sessions.some((s) => s.is_custom) && <tr><td colSpan="6">No custom sessions scheduled.</td></tr>}
                       </tbody>
@@ -2393,7 +2374,7 @@ function App() {
                 </div>
               </>
             )}
-            <div className="panel">
+            <div className="forge-card">
               <h3>Create Attendance Session</h3>
 
               <p>
@@ -2414,7 +2395,7 @@ function App() {
                 />
 
                 <button
-                  className="primary-btn"
+                  className="forge-btn-primary"
                   disabled={busy}
                 >
                   {busy ? "Creating..." : "Create Session"}
@@ -2422,7 +2403,7 @@ function App() {
               </form>
             </div>
 
-            <div className="panel">
+            <div className="forge-card">
               <h3>Attendance Records</h3>
 
               <label>Select Session</label>
@@ -2447,35 +2428,35 @@ function App() {
                 const qrSession = sessions.find((item) => item.id === selectedSession);
                 if (!qrSession?.is_open) return null;
                 return (
-                  <div className="panel staff-qr-panel">
+                  <div className="forge-qr-box">
                     <h3>Live Attendance QR</h3>
                     <p>Show this QR on the classroom display. It refreshes every 15 seconds and accepts new requests only during the first 20 minutes after the session opens.</p>
                     {staffQrToken ? (
-                      <div className="staff-qr-content">
-                        <QRCodeSVG value={staffQrToken} size={260} level="M" includeMargin />
+                      <div className="forge-qr-inner">
+                        <QRCodeSVG value={staffQrToken} size={250} level="M" includeMargin />
                         <p><strong>{qrSession.subject}</strong> · {formatDate(qrSession.session_date)}</p>
-                        <p className="verification-hint">Next QR refresh: {staffQrExpiresAt ? new Date(staffQrExpiresAt).toLocaleTimeString("en-IN") : "Refreshing"}</p>
-                        <p className="verification-hint">Submission window ends: {staffQrWindowEndsAt ? new Date(staffQrWindowEndsAt).toLocaleTimeString("en-IN") : "—"}</p>
+                        <p className="forge-hint">Next QR refresh: {staffQrExpiresAt ? new Date(staffQrExpiresAt).toLocaleTimeString("en-IN") : "Refreshing"}</p>
+                        <p className="forge-hint">Submission window ends: {staffQrWindowEndsAt ? new Date(staffQrWindowEndsAt).toLocaleTimeString("en-IN") : "—"}</p>
                       </div>
                     ) : <p>Generating secure QR code...</p>}
-                    <button type="button" onClick={() => loadStaffQr(selectedSession)}>Refresh QR Now</button>
+                    <button type="button" className="forge-btn-ghost" onClick={() => loadStaffQr(selectedSession)}>Refresh QR Now</button>
                   </div>
                 );
               })()}
 
               {selectedSession && (
                 <>
-                  <div className="stats-grid">
+                  <div className="forge-stats">
                     <Stat
                       title="Present"
                       value={present}
-                      color="#159767"
+                      color="#10b981"
                     />
 
                     <Stat
                       title="Absent"
                       value={absent}
-                      color="#dc5555"
+                      color="#fb7185"
                     />
 
                     <Stat
@@ -2488,7 +2469,7 @@ function App() {
                     (s) => s.id === selectedSession
                   )?.is_open && (
                     <button
-                      className="primary-btn"
+                      className="forge-btn-primary"
                       onClick={closeSession}
                       disabled={busy}
                     >
@@ -2498,7 +2479,7 @@ function App() {
                     </button>
                   )}
 
-                  <div className="table-wrapper">
+                  <div className="forge-table-wrap">
                     <table>
                       <thead>
                         <tr>
@@ -2531,8 +2512,8 @@ function App() {
                                   disabled={!isOpen}
                                   className={
                                     status === "present"
-                                      ? "status-selected"
-                                      : "status-btn"
+                                      ? "forge-chip-active"
+                                      : "forge-chip"
                                   }
                                   onClick={() =>
                                     updateAttendance(
@@ -2550,8 +2531,8 @@ function App() {
                                   disabled={!isOpen}
                                   className={
                                     status === "absent"
-                                      ? "status-selected"
-                                      : "status-btn"
+                                      ? "forge-chip-active"
+                                      : "forge-chip"
                                   }
                                   onClick={() =>
                                     updateAttendance(
@@ -2569,8 +2550,8 @@ function App() {
                                   disabled={!isOpen}
                                   className={
                                     status === "not_marked"
-                                      ? "status-selected"
-                                      : "status-btn"
+                                      ? "forge-chip-active"
+                                      : "forge-chip"
                                   }
                                   onClick={() =>
                                     updateAttendance(
@@ -2596,9 +2577,9 @@ function App() {
 
         {/* STUDENTS */}
         {active === "students" && canViewData && (
-          <section className="page-content">
+          <section className="forge-page">
             {isStaff && (
-              <div className="panel">
+              <div className="forge-card">
                 <h3>Add New Student</h3>
 
                 <form onSubmit={addStudent}>
@@ -2623,7 +2604,7 @@ function App() {
                   />
 
                   <button
-                    className="primary-btn"
+                    className="forge-btn-primary"
                     disabled={busy}
                   >
                     Add Student
@@ -2634,7 +2615,7 @@ function App() {
 
             {isAdmin && (
               <>
-                <div className="panel">
+                <div className="forge-card">
                   <h3>Link Student Account</h3>
 
                   <form onSubmit={linkStudent}>
@@ -2668,7 +2649,7 @@ function App() {
                     />
 
                     <button
-                      className="primary-btn"
+                      className="forge-btn-primary"
                       disabled={busy}
                     >
                       Link Student Account
@@ -2676,7 +2657,7 @@ function App() {
                   </form>
                 </div>
 
-                <div className="panel">
+                <div className="forge-card">
                   <h3>Link Teacher Account</h3>
 
                   <p>
@@ -2717,7 +2698,7 @@ function App() {
                     />
 
                     <button
-                      className="primary-btn"
+                      className="forge-btn-primary"
                       disabled={busy}
                     >
                       {busy ? "Linking..." : "Link Teacher Account"}
@@ -2727,7 +2708,7 @@ function App() {
               </>
             )}
 
-            <div className="panel">
+            <div className="forge-card">
               <h3>
                 {isTeacher
                   ? `Student Directory (${selectedTeacherReport.length})`
@@ -2764,7 +2745,7 @@ function App() {
                 placeholder="Search students..."
               />
 
-              <div className="table-wrapper">
+              <div className="forge-table-wrap">
                 <table>
                   <thead>
                     {isTeacher ? (
@@ -2833,8 +2814,8 @@ function App() {
 
         {/* REPORTS */}
         {active === "reports" && canViewData && (
-          <section className="page-content">
-            <div className="panel">
+          <section className="forge-page">
+            <div className="forge-card">
               <h3>Attendance Reports</h3>
 
               <p>Reports include closed sessions only.</p>
@@ -2857,7 +2838,7 @@ function App() {
                 </>
               )}
 
-              <div className="stats-grid">
+              <div className="forge-stats">
                 <Stat
                   title="Closed Sessions"
                   value={
@@ -2880,12 +2861,12 @@ function App() {
                         s.total > 0 && s.percentage < 75
                     ).length
                   }
-                  color="#dc5555"
+                  color="#fb7185"
                 />
               </div>
 
               <button
-                className="primary-btn"
+                className="forge-btn-primary"
                 onClick={exportCSV}
                 disabled={isTeacher && !teacherSubjectSelected}
               >
@@ -2897,8 +2878,8 @@ function App() {
 
         {/* ANALYTICS */}
         {active === "analytics" && canViewData && (
-          <section className="page-content">
-            <div className="panel">
+          <section className="forge-page">
+            <div className="forge-card">
               <h3>
                 {isTeacher
                   ? "My Subject Analytics"
@@ -2927,7 +2908,7 @@ function App() {
                 </>
               )}
 
-              <div className="stats-grid">
+              <div className="forge-stats">
                 <Stat
                   title="Total Students"
                   value={students.length}
@@ -2950,7 +2931,7 @@ function App() {
                         s.total > 0 && s.percentage < 75
                     ).length
                   }
-                  color="#dc5555"
+                  color="#fb7185"
                 />
 
                 <Stat
@@ -2961,15 +2942,15 @@ function App() {
                         s.total > 0 && s.percentage >= 75
                     ).length
                   }
-                  color="#159767"
+                  color="#10b981"
                 />
               </div>
             </div>
 
-            <div className="panel">
+            <div className="forge-card">
               <h3>Student-wise Attendance</h3>
 
-              <div className="table-wrapper">
+              <div className="forge-table-wrap">
                 <table>
                   <thead>
                     {isTeacher ? (
@@ -3037,10 +3018,10 @@ function App() {
             </div>
 
             {!isTeacher && (
-              <div className="panel">
+              <div className="forge-card">
                 <h3>Subject-wise Attendance</h3>
 
-                <div className="table-wrapper">
+                <div className="forge-table-wrap">
                   <table>
                     <thead>
                       <tr>
@@ -3065,7 +3046,7 @@ function App() {
                 </div>
 
                 <button
-                  className="primary-btn"
+                  className="forge-btn-primary"
                   onClick={exportCSV}
                 >
                   Export Analytics CSV
@@ -3074,10 +3055,10 @@ function App() {
             )}
 
             {isTeacher && (
-              <div className="panel">
+              <div className="forge-card">
                 <h3>Assigned Subject Summary</h3>
 
-                <div className="table-wrapper">
+                <div className="forge-table-wrap">
                   <table>
                     <thead>
                       <tr>
@@ -3107,24 +3088,25 @@ function App() {
 
         {/* ATTENDANCE VERIFICATION REQUESTS */}
         {active === "attendance-requests" && isAdmin && (
-          <section className="page-content">
-            <div className="panel">
+          <section className="forge-page">
+            <div className="forge-card">
               <h3>Attendance Verification Requests</h3>
               <p>
                 Review student QR attendance requests. CR accounts can generate QR codes but cannot view or review requests.
                 Approve only after checking their presence. Every decision needs
                 a review note and is recorded for audit.
               </p>
-              <div className="quick-links">
+              <div className="forge-actions">
                 <button
                   type="button"
+                  className="forge-btn-ghost"
                   onClick={loadAttendanceVerificationRequests}
                   disabled={busy}
                 >
                   Refresh Requests
                 </button>
               </div>
-              <div className="table-wrapper">
+              <div className="forge-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -3148,15 +3130,15 @@ function App() {
                         </td>
                         <td>{item.subject || "—"}</td>
                         <td>{formatDate(item.session_date)}</td>
-                        <td className="verification-reason-cell">{item.reason}</td>
+                        <td>{item.reason}</td>
                         <td>
                           <span
                             className={
                               item.status === "approved"
-                                ? "status-present"
+                                ? "forge-ok"
                                 : item.status === "rejected"
-                                ? "status-absent"
-                                : "verification-pending"
+                                ? "forge-bad"
+                                : "forge-warn"
                             }
                           >
                             {item.status?.toUpperCase()}
@@ -3170,9 +3152,10 @@ function App() {
                         <td>{item.reviewer_note || "—"}</td>
                         <td>
                           {item.status === "pending" ? (
-                            <div className="quick-links">
+                            <div className="forge-actions">
                               <button
                                 type="button"
+                                className="forge-btn-ghost"
                                 disabled={busy}
                                 onClick={() =>
                                   reviewAttendanceVerification(item.request_id, "approve")
@@ -3182,6 +3165,7 @@ function App() {
                               </button>
                               <button
                                 type="button"
+                                className="forge-btn-ghost"
                                 disabled={busy}
                                 onClick={() =>
                                   reviewAttendanceVerification(item.request_id, "reject")
@@ -3210,87 +3194,92 @@ function App() {
           </section>
         )}
 
-        {/* SETTINGS */}
+        {/* DEVICE REQUESTS */}
         {active === "devices" && isAdmin && (
-          <section className="panel">
-            <h3>Registered Device Requests</h3>
-            <p>
-              Approve one registered device per student or teacher. Approving
-              a new device replaces the previously approved device.
-            </p>
-            <div className="quick-links">
-              <button onClick={loadDeviceRequests}>Refresh Requests</button>
-            </div>
-            <div className="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>User</th>
-                    <th>Role</th>
-                    <th>Device</th>
-                    <th>Status</th>
-                    <th>Requested</th>
-                    <th>Last Seen</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {deviceRequests.map((item) => (
-                    <tr key={item.device_id}>
-                      <td>{item.user_email || item.user_id}</td>
-                      <td>{item.user_role}</td>
-                      <td>{item.device_name}</td>
-                      <td>{item.device_status}</td>
-                      <td>
-                        {item.requested_at
-                          ? new Date(item.requested_at).toLocaleString("en-IN")
-                          : "—"}
-                      </td>
-                      <td>
-                        {item.last_seen_at
-                          ? new Date(item.last_seen_at).toLocaleString("en-IN")
-                          : "—"}
-                      </td>
-                      <td>
-                        {item.device_status === "pending" ? (
-                          <div className="quick-links">
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                reviewDevice(item.device_id, "approve")
-                              }
-                            >
-                              Approve
-                            </button>
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                reviewDevice(item.device_id, "reject")
-                              }
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {!deviceRequests.length && (
+          <section className="forge-page">
+            <div className="forge-card">
+              <h3>Registered Device Requests</h3>
+              <p>
+                Approve one registered device per student or teacher. Approving
+                a new device replaces the previously approved device.
+              </p>
+              <div className="forge-actions">
+                <button className="forge-btn-ghost" onClick={loadDeviceRequests}>Refresh Requests</button>
+              </div>
+              <div className="forge-table-wrap">
+                <table>
+                  <thead>
                     <tr>
-                      <td colSpan="7">No device requests found.</td>
+                      <th>User</th>
+                      <th>Role</th>
+                      <th>Device</th>
+                      <th>Status</th>
+                      <th>Requested</th>
+                      <th>Last Seen</th>
+                      <th>Action</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {deviceRequests.map((item) => (
+                      <tr key={item.device_id}>
+                        <td>{item.user_email || item.user_id}</td>
+                        <td>{item.user_role}</td>
+                        <td>{item.device_name}</td>
+                        <td>{item.device_status}</td>
+                        <td>
+                          {item.requested_at
+                            ? new Date(item.requested_at).toLocaleString("en-IN")
+                            : "—"}
+                        </td>
+                        <td>
+                          {item.last_seen_at
+                            ? new Date(item.last_seen_at).toLocaleString("en-IN")
+                            : "—"}
+                        </td>
+                        <td>
+                          {item.device_status === "pending" ? (
+                            <div className="forge-actions">
+                              <button
+                                className="forge-btn-ghost"
+                                disabled={busy}
+                                onClick={() =>
+                                  reviewDevice(item.device_id, "approve")
+                                }
+                              >
+                                Approve
+                              </button>
+                              <button
+                                className="forge-btn-ghost"
+                                disabled={busy}
+                                onClick={() =>
+                                  reviewDevice(item.device_id, "reject")
+                                }
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {!deviceRequests.length && (
+                      <tr>
+                        <td colSpan="7">No device requests found.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
         )}
 
+        {/* SETTINGS */}
         {active === "settings" && (
-          <section className="page-content">
-            <div className="panel">
+          <section className="forge-page">
+            <div className="forge-card">
               <h3>Account Settings</h3>
 
               <p>
@@ -3321,7 +3310,7 @@ function App() {
               )}
 
               <button
-                className="primary-btn"
+                className="forge-btn-primary"
                 onClick={handleLogout}
               >
                 Logout
