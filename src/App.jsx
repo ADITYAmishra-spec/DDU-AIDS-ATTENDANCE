@@ -2126,7 +2126,7 @@ function App() {
           <section className="forge-page">
             <div className="forge-banner-frame">
               <img
-                src={isTeacher ? teacherPortalImg : isStaff ? adminAnalyticsImg : studentDashboardImg}
+                src={abstractGlassBg}
                 alt="DDU AI & DS Branch Dashboard Banner"
               />
             </div>
