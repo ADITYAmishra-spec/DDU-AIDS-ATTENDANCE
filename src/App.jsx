@@ -3,10 +3,15 @@ import { QRCodeSVG } from "qrcode.react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { supabase } from "./supabase.js";
 import loginHeroImg from "./assets/platinum-glass/login-hero.webp";
-import dashboardBannerImg from "./assets/dashboard-banner.jpg";
-import myAttendanceBannerImg from "./assets/my-attendance-banner.jpg";
-import todaysAttendanceBannerImg from "./assets/todays-attendance-banner.jpg";
+import abstractGlassBg from "./assets/platinum-glass/abstract-glass-background.webp";
+import glassPanelsImg from "./assets/platinum-glass/glass-panels-dark.webp";
+import studentDashboardImg from "./assets/platinum-glass/student-dashboard.png";
+import adminAnalyticsImg from "./assets/platinum-glass/admin-analytics.webp";
+import teacherPortalImg from "./assets/platinum-glass/teacher-portal.png";
+import crPortalImg from "./assets/platinum-glass/cr-portal.png";
+import calendarImg from "./assets/platinum-glass/calendar.png";
 import "./style.css";
+import "./App.css";
 
 const days = {
   1: "Monday",
@@ -342,6 +347,54 @@ function StudentQrScanner({ onScan, disabled, studentKey = "anon" }) {
       </p>
     </div>
   );
+}
+
+
+function StudentAttendanceChart({ records }) {
+  const byDate = useMemo(() => {
+    const grouped = {};
+    records.forEach((record) => {
+      const date = record.attendance_sessions?.session_date;
+      if (!date || record.attendance_sessions?.is_open) return;
+      grouped[date] ||= { present: 0, absent: 0 };
+      if (record.status === "present") grouped[date].present += 1;
+      if (record.status === "absent") grouped[date].absent += 1;
+    });
+    return Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b)).slice(-8).map(([date, counts]) => ({ date, ...counts }));
+  }, [records]);
+  const max = Math.max(1, ...byDate.map((d) => d.present + d.absent));
+  return (
+    <div className="student-chart">
+      <div className="student-chart-head"><div><span className="forge-eyebrow">ATTENDANCE TREND</span><h3>Recent class records</h3></div><div className="chart-legend"><span><i className="legend-present" /> Present</span><span><i className="legend-absent" /> Absent</span></div></div>
+      {byDate.length ? <div className="student-bars" role="img" aria-label="Recent present and absent attendance records">
+        {byDate.map((item) => <div className="student-bar-group" key={item.date}><div className="student-bar-stack" title={`${item.present} present, ${item.absent} absent`}><span className="student-bar-present" style={{ height: `${Math.max(item.present ? 8 : 0, (item.present / max) * 100)}%` }} /><span className="student-bar-absent" style={{ height: `${Math.max(item.absent ? 8 : 0, (item.absent / max) * 100)}%` }} /></div><small>{new Date(`${item.date}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</small></div>)}
+      </div> : <p className="forge-empty-note">Your attendance chart will appear once class records are available.</p>}
+    </div>
+  );
+}
+
+function StudentAttendanceCalendar({ records }) {
+  const [month, setMonth] = useState(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1); });
+  const recordMap = useMemo(() => {
+    const map = {};
+    records.forEach((record) => {
+      const date = record.attendance_sessions?.session_date;
+      if (!date || record.attendance_sessions?.is_open) return;
+      map[date] ||= { present: 0, absent: 0 };
+      if (record.status === "present") map[date].present += 1;
+      if (record.status === "absent") map[date].absent += 1;
+    });
+    return map;
+  }, [records]);
+  const year = month.getFullYear(), monthIndex = month.getMonth();
+  const firstDay = new Date(year, monthIndex, 1).getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const cells = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  return <div className="student-calendar-card">
+    <div className="student-chart-head"><div className="calendar-title-wrap"><img src={calendarImg} alt="" /><div><span className="forge-eyebrow">MONTHLY OVERVIEW</span><h3>Attendance calendar</h3></div></div><div className="calendar-controls"><button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}>‹</button><strong>{month.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</strong><button type="button" aria-label="Next month" onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}>›</button></div></div>
+    <div className="student-calendar-grid">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span className="calendar-weekday" key={day}>{day}</span>)}{cells.map((day, index) => { if (!day) return <span className="calendar-day empty" key={`empty-${index}`} />; const key = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`; const entry = recordMap[key]; const status = entry ? (entry.present && entry.absent ? "mixed" : entry.present ? "present" : "absent") : ""; return <span className={`calendar-day ${status}`} key={key} title={entry ? `${entry.present} present · ${entry.absent} absent` : "No record"}>{day}</span>; })}</div>
+    <div className="calendar-legend"><span><i className="legend-present" /> Present</span><span><i className="legend-absent" /> Absent</span><span><i className="legend-none" /> No record</span></div>
+  </div>;
 }
 
 function App() {
@@ -1802,14 +1855,12 @@ function App() {
 
   if (!session) {
     return (
-      <div className="forge-auth-shell">
-        <div className="forge-auth-grid">
-          <section className="forge-auth-visual">
-            <img
-              src={loginHeroImg}
-              alt="Deen Dayal Upadhyay Gorakhpur University Smart Attendance Portal"
-            />
-          </section>
+      <div className="forge-auth-shell forge-auth-shell-login" style={{ backgroundImage: `url(${abstractGlassBg})` }}>
+        <div
+          className="forge-auth-grid forge-auth-grid-platinum"
+          style={{ backgroundImage: `url(${loginHeroImg})` }}
+        >
+          <section className="forge-auth-visual" aria-hidden="true" />
 
           <div className="forge-auth-card">
             <div className="forge-card-head">
@@ -2075,7 +2126,7 @@ function App() {
           <section className="forge-page">
             <div className="forge-banner-frame">
               <img
-                src={dashboardBannerImg}
+                src={isTeacher ? teacherPortalImg : isStaff ? adminAnalyticsImg : studentDashboardImg}
                 alt="DDU AI & DS Branch Dashboard Banner"
               />
             </div>
@@ -2163,7 +2214,7 @@ function App() {
                 <div className="forge-card">
                   <div className="forge-banner-frame forge-banner-compact">
                     <img
-                      src={todaysAttendanceBannerImg}
+                      src={isStaff ? crPortalImg : adminAnalyticsImg}
                       alt="Today's Attendance Tracking & Real-Time Analytics"
                     />
                   </div>
@@ -2200,10 +2251,19 @@ function App() {
               </>
             ) : (
               <>
+                <div className="student-welcome-panel">
+                  <img className="student-glass-panels" src={glassPanelsImg} alt="" />
+                  <div className="student-welcome-copy"><span className="forge-eyebrow">STUDENT OVERVIEW</span><h2>Your semester, <em>in focus.</em></h2><p>Track your attendance, stay on top of classes, and keep your progress moving.</p><button type="button" className="forge-btn-primary" onClick={() => setActive("my-attendance")}>View attendance record</button></div>
+                  <img src={abstractGlassBg} alt="" />
+                </div>
+                {profile?.student_id ? <>
+                  <div className="forge-stats student-stat-grid"><Stat title="Classes Recorded" value={myClosedRecords.length} /><Stat title="Present" value={myPresent} color="#16a879" /><Stat title="Absent" value={myClosedRecords.filter((r) => r.status === "absent").length} color="#e16b78" /><Stat title="Attendance Rate" value={`${myPercentage}%`} color={myPercentage < 75 ? "#e16b78" : "#16a879"} /></div>
+                  <div className="student-analytics-grid"><div className="forge-card"><StudentAttendanceChart records={myAttendance} /></div><div className="forge-card"><StudentAttendanceCalendar records={myAttendance} /></div></div>
+                </> : <div className="forge-card student-link-notice"><h3>Link your student account</h3><p>Your account is not linked to the student roster yet. Please contact Admin to activate your personal attendance dashboard.</p></div>}
                 <div className="forge-card">
                   <div className="forge-banner-frame forge-banner-compact">
                     <img
-                      src={todaysAttendanceBannerImg}
+                      src={isStaff ? crPortalImg : adminAnalyticsImg}
                       alt="Today's Attendance Tracking & Real-Time Analytics"
                     />
                   </div>
@@ -2261,7 +2321,7 @@ function App() {
                 <div className="forge-card">
                   <div className="forge-banner-frame forge-banner-compact">
                     <img
-                      src={myAttendanceBannerImg}
+                      src={abstractGlassBg}
                       alt="My Attendance Personal Record & Semester Progress Tracker"
                     />
                   </div>
@@ -2349,7 +2409,7 @@ function App() {
           <section className="forge-page">
             <div className="forge-banner-frame">
               <img
-                src={myAttendanceBannerImg}
+                src={abstractGlassBg}
                 alt="My Attendance Personal Record & Semester Progress Tracker"
               />
             </div>
@@ -2393,7 +2453,7 @@ function App() {
                       </div>
                     )}
 
-                  <p>Scan the live QR displayed by your Admin or CR during the first 20 minutes of the open class session. The QR refreshes every 15 seconds.</p>
+                  <div className="attendance-scan-intro"><img src={crPortalImg} alt="" /><div><span className="forge-eyebrow">QUICK CHECK-IN</span><p>Scan the live QR displayed by your Admin or CR during the first 20 minutes of the open class session. The QR refreshes every 15 seconds.</p></div></div>
                   <StudentQrScanner
                     onScan={submitScannedAttendanceQr}
                     disabled={studentQrBusy}
@@ -2469,7 +2529,7 @@ function App() {
           <section className="forge-page">
             <div className="forge-banner-frame">
               <img
-                src={todaysAttendanceBannerImg}
+                src={isStaff ? crPortalImg : adminAnalyticsImg}
                 alt="Today's Attendance Tracking & Live QR Controls"
               />
             </div>

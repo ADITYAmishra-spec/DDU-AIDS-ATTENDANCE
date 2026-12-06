@@ -1,184 +1,206 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
+/* DDU Platinum Glass — layout corrections and responsive polish */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+:root {
+  --forge-font: "DM Sans", "Segoe UI", sans-serif;
+  --forge-display: "Manrope", "DM Sans", sans-serif;
 }
+html, body, #root { min-height: 100%; }
+body { font-family: var(--forge-font); }
+button, input, select, textarea { font: inherit; }
+h1, h2, h3, h4, .forge-card-head { font-family: var(--forge-display); letter-spacing: -0.025em; }
 
-.hero {
-  position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
-}
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
-}
-
-.ticks {
-  position: relative;
+/* Login: one wide hero canvas. Keep the phone artwork on the right and form on the clear left. */
+.forge-auth-shell-login {
+  min-height: 100vh;
   width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: clamp(18px, 4vw, 56px);
+  background-size: cover;
+  background-position: center;
+}
+.forge-auth-grid-platinum {
+  width: min(1180px, 100%);
+  min-height: min(690px, calc(100vh - 64px));
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(360px, 0.92fr) minmax(0, 1.08fr);
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.62);
+  border-radius: 30px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 28px 80px rgba(16, 35, 66, .20);
+}
+.forge-auth-grid-platinum .forge-auth-visual {
+  display: block;
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 100%;
+  background: transparent;
+}
+.forge-auth-grid-platinum .forge-auth-visual img { display: none !important; }
+.forge-auth-grid-platinum .forge-auth-card {
+  grid-column: 1;
+  grid-row: 1;
+  width: min(430px, calc(100% - 48px));
+  box-sizing: border-box;
+  justify-self: start;
+  align-self: center;
+  margin: 34px 0 34px 26px;
+  padding: clamp(26px, 3.2vw, 42px);
+  border: 1px solid rgba(255,255,255,.78);
+  border-radius: 24px;
+  background: rgba(255,255,255,.84);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 18px 55px rgba(20, 45, 78, .16);
+  color: #15243b;
+}
+.forge-auth-grid-platinum .forge-card-head h2 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 800;
+  line-height: 1.1;
+  color: #14243b;
+}
+.forge-auth-grid-platinum .forge-card-head p {
+  margin: 0 0 26px;
+  color: #63748b;
+  line-height: 1.55;
+}
+.forge-auth-grid-platinum form label {
+  display: block;
+  margin: 16px 0 7px;
+  color: #263a55;
+  font-weight: 700;
+  font-size: 13px;
+}
+.forge-auth-grid-platinum form input,
+.forge-auth-grid-platinum form select {
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  border: 1px solid #d9e2ee;
+  border-radius: 12px;
+  padding: 11px 14px;
+  color: #14243b;
+  background: rgba(255,255,255,.92);
+  outline: none;
+}
+.forge-auth-grid-platinum form input:focus,
+.forge-auth-grid-platinum form select:focus {
+  border-color: #65a9d8;
+  box-shadow: 0 0 0 4px rgba(75, 160, 213, .14);
+}
+.forge-auth-grid-platinum .forge-btn-primary {
+  width: 100%;
+  min-height: 49px;
+  margin-top: 22px;
+  border: 0;
+  border-radius: 13px;
+  color: white;
+  font-weight: 800;
+  background: linear-gradient(110deg, #248dbb, #6379d8);
+  box-shadow: 0 10px 24px rgba(62, 132, 193, .24);
+  cursor: pointer;
+}
+.forge-auth-grid-platinum .forge-switch-line { text-align: center; }
+.forge-auth-grid-platinum .forge-link-btn { color: #397fb4; font-weight: 700; }
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
+/* Dashboard artwork: avoid forcing the image into a huge banner. */
+.student-welcome-panel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 210px;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(22px, 3vw, 38px);
+  border: 1px solid rgba(135, 170, 220, .22);
+  border-radius: 22px;
+  background: linear-gradient(115deg, #101d36 0%, #1a3154 58%, #263e66 100%);
+  color: #f6f9ff;
+}
+.student-welcome-panel > img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 52%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .13;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #000 60%);
+}
+.student-welcome-copy { max-width: 620px; }
+.student-welcome-copy h2 { margin: 8px 0; font-size: clamp(25px, 3vw, 36px); }
+.student-welcome-copy h2 em { color: #9dd9f3; font-style: normal; }
+.student-welcome-copy p { max-width: 560px; color: #c1d1e6; line-height: 1.65; }
+.forge-eyebrow { color: #79c6e8; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
+.student-stat-grid { margin-top: 18px; }
+.student-analytics-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+.student-chart, .student-calendar-card { min-width: 0; }
+.student-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.student-chart-head h3 { margin: 5px 0 0; font-size: 19px; }
+.chart-legend, .calendar-legend { display: flex; flex-wrap: wrap; gap: 12px; color: #8fa0b8; font-size: 11px; }
+.chart-legend span, .calendar-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i, .calendar-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.legend-present { background: #25b88a; }
+.legend-absent { background: #e47785; }
+.legend-none { background: #8492a6; }
+.student-bars { height: 190px; display: flex; align-items: stretch; justify-content: space-around; gap: 10px; padding: 8px 4px 0; border-bottom: 1px solid rgba(130,150,180,.2); }
+.student-bar-group { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 9px; }
+.student-bar-stack { height: 155px; width: min(30px, 72%); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; border-radius: 8px 8px 3px 3px; background: rgba(130,150,180,.08); }
+.student-bar-present { display: block; width: 100%; background: linear-gradient(180deg, #45d4a5, #168c76); }
+.student-bar-absent { display: block; width: 100%; background: linear-gradient(180deg, #f3a0a5, #d65f75); }
+.student-bar-group small { color: #93a2b8; font-size: 10px; white-space: nowrap; }
+.forge-empty-note { color: #91a0b5; font-size: 13px; padding: 30px 0; text-align: center; }
+.calendar-title-wrap { display: flex; align-items: center; gap: 12px; }
+.calendar-title-wrap img { width: 42px; height: 42px; object-fit: contain; }
+.calendar-controls { display: flex; align-items: center; gap: 9px; color: inherit; font-size: 12px; }
+.calendar-controls button { width: 28px; height: 28px; border: 1px solid rgba(130,150,180,.25); border-radius: 8px; color: inherit; background: transparent; cursor: pointer; font-size: 20px; line-height: 1; }
+.student-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+.calendar-weekday { text-align: center; color: #8fa0b8; font-size: 10px; font-weight: 700; padding: 5px 0; }
+.calendar-day { min-height: 31px; display: grid; place-items: center; border-radius: 9px; color: #aebbd0; background: rgba(130,150,180,.08); font-size: 11px; }
+.calendar-day.present { color: #d8fff1; background: rgba(37,184,138,.24); box-shadow: inset 0 0 0 1px rgba(37,184,138,.35); }
+.calendar-day.absent { color: #ffe1e5; background: rgba(228,119,133,.22); box-shadow: inset 0 0 0 1px rgba(228,119,133,.3); }
+.calendar-day.mixed { color: #fff0cf; background: linear-gradient(135deg, rgba(37,184,138,.28) 50%, rgba(228,119,133,.28) 50%); }
+.calendar-day.empty { background: transparent; }
+.calendar-legend { margin-top: 14px; }
+.student-link-notice { border: 1px solid rgba(228,119,133,.28); }
 
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
+/* QR prompt illustration row */
+.attendance-scan-intro { display: flex; align-items: center; gap: 16px; }
+.attendance-scan-intro img { width: 76px; height: 76px; object-fit: contain; flex: 0 0 auto; }
+
+@media (max-width: 760px) {
+  .forge-auth-shell-login { padding: 12px; min-height: 100svh; }
+  .forge-auth-grid-platinum {
+    min-height: calc(100svh - 24px);
+    grid-template-columns: 1fr;
+    background-position: 67% center;
+    border-radius: 22px;
   }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
+  .forge-auth-grid-platinum .forge-auth-visual { display: none; }
+  .forge-auth-grid-platinum .forge-auth-card {
+    width: min(440px, calc(100% - 28px));
+    justify-self: center;
+    margin: 18px 0;
+    padding: 25px 22px;
+    background: rgba(255,255,255,.91);
   }
+  .student-analytics-grid { grid-template-columns: 1fr; }
+  .student-welcome-panel { min-height: 190px; }
+  .student-welcome-panel > img { width: 100%; opacity: .09; }
+  .student-chart-head { align-items: flex-start; flex-direction: column; }
+  .calendar-title-wrap { gap: 8px; }
+  .calendar-title-wrap img { width: 34px; height: 34px; }
+  .student-calendar-grid { gap: 5px; }
+  .calendar-day { min-height: 29px; }
 }
