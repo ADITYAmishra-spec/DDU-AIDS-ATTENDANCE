@@ -539,25 +539,35 @@ tbody tr:last-child td {
 
 #student-qr-camera-reader {
   width: 100%;
-  min-height: 250px;
+  min-height: 260px;
   border-radius: var(--radius-md);
   overflow: hidden;
   background: #05080f;
   border: 1px solid var(--line-dark);
+  position: relative;
 }
 
-#student-qr-camera-reader > div,
-#student-qr-camera-reader video {
+#student-qr-camera-reader > div {
   width: 100% !important;
   max-width: 100% !important;
   border-radius: var(--radius-md);
 }
 
+/* Keep the live camera element at a real display height on mobile browsers.
+   Avoid height:auto here: it can collapse/override the scanner's video sizing. */
 #student-qr-camera-reader video {
   display: block !important;
-  height: auto !important;
-  min-height: 240px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: min(72vw, 420px) !important;
+  min-height: 260px !important;
   object-fit: cover !important;
+  border-radius: var(--radius-md);
+  background: #05080f;
+}
+
+#student-qr-camera-reader canvas {
+  max-width: 100% !important;
 }
 
 .forge-alert-ok {

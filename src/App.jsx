@@ -62,30 +62,34 @@ function openCurrentPageInExternalBrowser() {
 }
 
 async function resolveCameraSources(html5QrInstance) {
-  const sources = [];
+  // Prefer the browser's rear-camera constraint first. Some Android devices
+  // expose camera IDs with labels that do not reliably identify the back lens.
+  const sources = [
+    { facingMode: { exact: "environment" } },
+    { facingMode: "environment" },
+  ];
 
   try {
     if (typeof html5QrInstance?.constructor?.getCameras === "function") {
       const devices = await html5QrInstance.constructor.getCameras();
       if (Array.isArray(devices) && devices.length > 0) {
-        const backCams = devices.filter((d) =>
-          /back|rear|environment|world|2|1/i.test(d.label || "")
+        const rear = devices.filter((device) =>
+          /back|rear|environment|world/i.test(device.label || "")
         );
-        // Back camera ko sabse pehle rakhein, phir baaki cameras
-        const ordered = [...backCams, ...devices.filter((d) => !backCams.includes(d))];
-        ordered.forEach((cam) => {
-          if (cam?.id) sources.push(cam.id);
+        const remaining = devices.filter((device) => !rear.includes(device));
+        [...rear, ...remaining].forEach((device) => {
+          if (device?.id && !sources.some((source) => source === device.id)) {
+            sources.push(device.id);
+          }
         });
       }
     }
   } catch {
-    // enumerateDevices / getCameras fail hone par facingMode fallback use hoga
+    // If camera enumeration is unavailable, facingMode constraints remain.
   }
 
-  sources.push({ facingMode: { exact: "environment" } });
-  sources.push({ facingMode: "environment" });
+  // Last-resort fallback for devices that expose only a front camera.
   sources.push({ facingMode: "user" });
-
   return sources;
 }
 
