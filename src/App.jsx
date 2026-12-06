@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { supabase } from "./supabase.js";
-import loginHeroImg from "./assets/login-hero.jpg";
+import loginHeroImg from "./assets/platinum-glass/login-hero.webp";
 import dashboardBannerImg from "./assets/dashboard-banner.jpg";
 import myAttendanceBannerImg from "./assets/my-attendance-banner.jpg";
 import todaysAttendanceBannerImg from "./assets/todays-attendance-banner.jpg";
@@ -350,6 +350,12 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   const [active, setActive] = useState("dashboard");
+  const [theme, setTheme] = useState(() => localStorage.getItem("ddu-aids-theme") || "dark");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("ddu-aids-theme", theme);
+  }, [theme]);
 
   const [students, setStudents] = useState([]);
   const [timetable, setTimetable] = useState([]);
@@ -2048,7 +2054,12 @@ function App() {
               DDU B.Tech Artificial Intelligence &amp; Data Science
             </p>
           </div>
-          <span className="forge-role-pill">{role.toUpperCase()}</span>
+          <div className="forge-topbar-actions">
+            <button type="button" className="forge-theme-toggle" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label="Toggle color theme">
+              {theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}
+            </button>
+            <span className="forge-role-pill">{role.toUpperCase()}</span>
+          </div>
         </header>
 
         {message && (
